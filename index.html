@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNHS | AI-Driven Student Evaluation System</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Icons & Charts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Markdown Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- QR Code Generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- QR Code Scanner (Live Camera) -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#166534', // Forest Green
+                        primaryDark: '#14532d', 
+                        accent: '#f59e0b', // Gold
+                        surface: '#ffffff', 
+                        background: '#f3f4f6',
+                        textMain: '#1e293b',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.4s ease-out forwards',
+                        'slide-up': 'slideUp 0.5s ease-out forwards',
+                        'scale-up': 'scaleUp 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        slideUp: { '0%': { transform: 'translateY(15px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
+                        scaleUp: { '0%': { transform: 'scale(0.96)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; color: #1e293b; overflow: hidden; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .sidebar-item { transition: all 0.2s ease; border-left: 4px solid transparent; }
+        .sidebar-item.active { background-color: rgba(255, 255, 255, 0.1); color: #ffffff; border-left-color: #f59e0b; font-weight: 600; }
+        
+        .stat-card { transition: all 0.3s ease; cursor: pointer; border: 1px solid transparent; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-color: #166534; }
+        .stat-card.active { border-color: #166534; background-color: #f0fdf4; border-bottom-width: 4px; }
+
+        .spinner { border: 3px solid #f3f3f3; border-radius: 50%; border-top: 3px solid #166534; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .scanner-line {
+            position: absolute; width: 100%; height: 2px; background: #10b981;
+            box-shadow: 0 0 10px #10b981; animation: scan 2s ease-in-out infinite;
+        }
+        @keyframes scan { 0%, 100% { top: 5%; opacity: 0; } 10%, 90% { opacity: 1; } 50% { top: 95%; } }
+
+        .filter-btn { transition: all 0.2s; }
+        .filter-btn.active { background-color: #166534; color: white; border-color: #166534; }
+
+        /* Excel-like Table Styles */
+        .excel-table th, .excel-table td { border: 1px solid #e5e7eb; text-align: center; }
+        .excel-table th.static-cell, .excel-table td.static-cell { padding: 0.6rem 0.75rem; }
+        .excel-table th { background-color: #f9fafb; font-weight: 700; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.05em; color: #4b5563; position: sticky; top: 0; z-index: 10; }
+        .excel-table td { font-size: 0.75rem; padding: 0; } /* Zero padding for input cells */
+        .excel-table td.student-name { text-align: left; font-weight: 600; color: #1f2937; position: sticky; left: 0; background-color: #fff; z-index: 5; padding: 0.6rem 0.75rem; }
+        .excel-table tr:hover td.student-name { background-color: #f0fdf4; }
+        
+        /* Inline Excel Inputs */
+        .excel-input { width: 100%; height: 35px; border: none; background: transparent; text-align: center; outline: none; font-size: 0.75rem; font-weight: 500; color: #1f2937; transition: background 0.2s; }
+        .excel-input:focus { background: #e0f2fe; box-shadow: inset 0 0 0 2px #3b82f6; }
+        .excel-input::placeholder { color: #cbd5e1; }
+        input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+        /* Print Styles */
+        @media print {
+            body * { visibility: hidden !important; }
+            #report-modal, #report-modal *, #id-card-modal, #id-card-modal * { visibility: visible !important; }
+            #report-modal, #id-card-modal { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; background: transparent; padding: 0 !important; }
+            #report-modal > div, #id-card-modal > div { width: 100% !important; max-width: 100% !important; border-radius: 0 !important; box-shadow: none !important; }
+            .no-print { display: none !important; }
+            .print-text-black { color: #000 !important; }
+            .print-border { border-color: #000 !important; border-width: 2px !important; }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-primaryDark to-primary overflow-y-auto py-10">
+        <div class="bg-white p-8 rounded-2xl w-full max-w-md shadow-2xl relative animate-scale-up mx-4 my-auto">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-50 mb-3 text-primary shadow-inner">
+                    <i class="fas fa-graduation-cap text-3xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-900">CNHS Portal</h1>
+                <p class="text-xs text-gray-500">AI-Driven Student Evaluation System</p>
+            </div>
+            
+            <!-- ADMIN/TEACHER LOGIN -->
+            <div class="space-y-4 pb-6 mb-6 border-b border-gray-100">
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-center">Faculty & Admin Access</p>
+                <div id="login-error" class="hidden text-xs text-red-600 font-bold text-center bg-red-50 py-2 rounded-lg border border-red-100"></div>
+                <div>
+                    <input type="text" id="login-user" class="w-full px-4 py-2.5 border rounded-lg bg-gray-50 text-sm focus:ring-2 focus:ring-primary outline-none" placeholder="Username">
+                </div>
+                <div>
+                    <input type="password" id="login-pass" class="w-full px-4 py-2.5 border rounded-lg bg-gray-50 text-sm focus:ring-2 focus:ring-primary outline-none" placeholder="Password">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="login('admin')" class="py-2.5 bg-gray-800 text-white rounded-lg text-xs font-bold uppercase hover:bg-gray-900 transition">Admin Login</button>
+                    <button onclick="login('teacher')" class="py-2.5 bg-primary text-white rounded-lg text-xs font-bold uppercase hover:bg-primaryDark transition">Teacher Login</button>
+                </div>
+            </div>
+
+            <!-- STUDENT QR SCANNER -->
+            <div>
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-center mb-3">Student Grade Viewer</p>
+                
+                <!-- Live Camera Reader Container -->
+                <div id="qr-reader" class="hidden w-full overflow-hidden rounded-xl border-2 border-primary bg-black"></div>
+                
+                <!-- Tap to Scan Zone -->
+                <div id="qr-entry-zone" class="relative w-full aspect-video bg-black rounded-xl overflow-hidden cursor-pointer group border-2 border-dashed border-gray-200" onclick="startCameraScanner()">
+                    <div class="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+                        <div class="w-32 h-32 border-2 border-white/30 rounded-lg relative">
+                            <div class="scanner-line"></div>
+                        </div>
+                    </div>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-white/70 bg-gray-900/40">
+                        <i class="fas fa-camera text-3xl mb-2 group-hover:scale-110 transition"></i>
+                        <span class="text-xs">Tap to Open Camera</span>
+                    </div>
+                </div>
+
+                <div id="qr-loading" class="hidden mt-3 flex flex-col items-center justify-center text-primary">
+                    <div class="spinner mb-2 border-primary border-t-accent"></div>
+                    <span class="text-xs font-bold">Processing QR...</span>
+                </div>
+
+                <div class="flex justify-center gap-6 mt-3">
+                    <button onclick="triggerQrFile()" class="text-[10px] font-bold text-gray-500 hover:text-primary transition uppercase tracking-wider"><i class="fas fa-upload mr-1"></i>Upload Image</button>
+                    <button onclick="stopCameraScanner()" id="stop-scan-btn" class="hidden text-[10px] font-bold text-red-500 hover:text-red-700 transition uppercase tracking-wider"><i class="fas fa-times mr-1"></i>Stop Camera</button>
+                </div>
+                
+                <input type="file" id="qr-input" class="hidden" accept="image/*" onchange="handleQrScan(this)">
+            </div>
+        </div>
+    </div>
+
+    <!-- APP CONTAINER -->
+    <div id="app-container" class="hidden flex h-full">
+        <!-- SIDEBAR -->
+        <aside class="w-72 bg-primaryDark text-white flex flex-col z-30 shadow-2xl shrink-0" id="sidebar">
+            <div class="h-20 flex items-center px-8 border-b border-green-900/50 shrink-0">
+                <div class="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center mr-4"><i class="fas fa-school text-xl"></i></div>
+                <div>
+                    <h2 class="font-bold text-lg leading-none">CNHS</h2>
+                    <span class="text-[10px] uppercase text-green-300 font-bold tracking-widest mt-1 block" id="role-tag">System</span>
+                </div>
+            </div>
+            <nav class="flex-1 overflow-y-auto py-6 space-y-1 px-2">
+                <a href="#" onclick="navigate('dashboard')" class="sidebar-item flex items-center px-6 py-3.5 text-sm rounded-lg active" id="nav-dashboard">
+                    <i class="fas fa-chart-line w-6 opacity-70"></i> Dashboard
+                </a>
+                
+                <a href="#" onclick="navigate('add-student')" class="sidebar-item flex items-center px-6 py-3.5 text-sm rounded-lg" id="nav-add-student">
+                    <i class="fas fa-user-plus w-6 opacity-70"></i> Add Students
+                </a>
+
+                <a href="#" onclick="navigate('records')" class="sidebar-item flex items-center px-6 py-3.5 text-sm rounded-lg" id="nav-records">
+                    <i class="fas fa-file-excel w-6 opacity-70"></i> Grading / Records
+                </a>
+
+                <a href="#" onclick="navigate('manage-teachers')" class="sidebar-item flex items-center px-6 py-3.5 text-sm rounded-lg hidden" id="nav-teachers">
+                    <i class="fas fa-chalkboard-teacher w-6 opacity-70"></i> Manage Teachers
+                </a>
+
+                <a href="#" onclick="navigate('logs')" class="sidebar-item flex items-center px-6 py-3.5 text-sm rounded-lg hidden" id="nav-logs">
+                    <i class="fas fa-history w-6 opacity-70"></i> Activity Logs
+                </a>
+
+                <a href="#" onclick="navigate('settings')" class="sidebar-item flex items-center px-6 py-3.5 text-sm rounded-lg" id="nav-settings">
+                    <i class="fas fa-cog w-6 opacity-70"></i> Settings
+                </a>
+            </nav>
+            <div class="p-6 border-t border-green-900/50 shrink-0">
+                <button onclick="logout()" class="w-full py-3 bg-green-900/50 hover:bg-green-900 rounded-lg text-sm flex items-center justify-center gap-2 transition">
+                    <i class="fas fa-sign-out-alt"></i> Sign Out
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+            <header class="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 z-20 shrink-0">
+                <div class="flex items-center gap-4">
+                    <button class="lg:hidden text-gray-500" onclick="toggleSidebar()"><i class="fas fa-bars text-xl"></i></button>
+                    <h2 class="text-xl font-bold text-gray-800" id="page-title">Dashboard</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-sm font-bold text-gray-800 leading-tight" id="user-display-name">User</p>
+                        <p class="text-[10px] text-gray-400 uppercase font-bold" id="user-display-role">Role</p>
+                    </div>
+                    <img id="user-display-avatar" src="" class="w-10 h-10 rounded-xl border-2 border-gray-100 object-cover">
+                </div>
+            </header>
+
+            <div id="content-area" class="flex-1 overflow-y-auto p-4 sm:p-8 scroll-smooth bg-background">
+                <!-- Content Injected Here -->
+            </div>
+
+            <!-- CHATBOT -->
+            <div id="chatbot-container" class="fixed bottom-6 right-6 z-40 flex flex-col items-end">
+                <div id="chat-window" class="hidden bg-white w-80 h-96 rounded-2xl shadow-2xl border border-gray-200 flex flex-col mb-4 overflow-hidden animate-slide-up">
+                    <div class="bg-primary p-4 text-white flex justify-between items-center">
+                        <span class="text-xs font-bold"><i class="fas fa-robot mr-2"></i>CNHS AI Assistant</span>
+                        <button onclick="toggleChat()"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50 text-xs"></div>
+                    <div class="p-3 border-t bg-white flex gap-2">
+                        <input type="text" id="chat-input" class="flex-1 border rounded-lg px-3 py-2 outline-none focus:border-primary text-xs" placeholder="Ask about honors..." onkeypress="if(event.key==='Enter') sendChat()">
+                        <button onclick="sendChat()" class="bg-primary text-white p-2 rounded-lg"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                </div>
+                <button onclick="toggleChat()" class="w-12 h-12 bg-primary text-white rounded-full shadow-lg flex items-center justify-center hover:scale-110 transition">
+                    <i class="fas fa-comment-dots text-xl"></i>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODALS -->
+    <!-- CAMERA MODAL -->
+    <div id="camera-modal" class="fixed inset-0 z-[60] hidden bg-black/80 flex items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl animate-scale-up">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-gray-800" id="camera-title">AI Document Scanner</h3>
+                <button onclick="closeCameraModal()"><i class="fas fa-times text-gray-400 hover:text-red-500"></i></button>
+            </div>
+            <div class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center bg-gray-50 hover:bg-gray-100 transition relative">
+                <input type="file" id="doc-upload" class="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" onchange="handleDocPreview(this)">
+                <div id="doc-placeholder">
+                    <i class="fas fa-file-upload text-4xl text-gray-300 mb-2"></i>
+                    <p class="text-xs font-bold text-gray-500 uppercase" id="camera-hint">Upload Image</p>
+                </div>
+                <img id="doc-preview" class="hidden max-h-60 mx-auto rounded shadow-lg border">
+            </div>
+            <div id="processing-status" class="hidden mt-4 text-center">
+                <div class="inline-flex items-center gap-2 text-primary font-bold text-sm"><div class="spinner"></div> <span>AI is analyzing...</span></div>
+            </div>
+            <button onclick="processAI()" id="process-btn" class="w-full mt-6 bg-primary text-white py-3 rounded-lg font-bold disabled:opacity-50">Confirm & Extract</button>
+        </div>
+    </div>
+
+    <!-- MASTER GRADES MODAL (Only used for Master overrides now) -->
+    <div id="grades-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl animate-slide-up overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="flex justify-between items-center mb-6 shrink-0 border-b pb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800" id="grade-modal-title">Encode Evaluation</h3>
+                    <p class="text-xs text-gray-500" id="grade-modal-subtitle">Input academic records below.</p>
+                </div>
+                <button onclick="closeGradesModal()"><i class="fas fa-times text-xl text-gray-400 hover:text-red-500"></i></button>
+            </div>
+            
+            <form onsubmit="saveMasterGrades(event)" class="space-y-4 overflow-y-auto flex-1 pr-2">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Select Section</label>
+                        <select id="grade-section-select" onchange="filterStudentsBySectionModal()" required class="w-full px-4 py-2 border rounded-lg outline-none focus:border-primary">
+                            <option value="" disabled selected>-- Choose Section --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Select Student</label>
+                        <select id="grade-student-select" required disabled onchange="populateMasterGradeForm()" class="w-full px-4 py-2 border rounded-lg outline-none focus:border-primary disabled:bg-gray-100">
+                            <option value="" disabled selected>-- Choose Student --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="grade-form-dynamic-area" class="p-4 bg-green-50/50 rounded-xl border border-green-100">
+                    <!-- Injected by JS -->
+                </div>
+
+                <div class="pt-4 shrink-0">
+                    <button type="submit" class="w-full bg-primary text-white py-3.5 rounded-xl font-bold hover:bg-primaryDark transition shadow-md flex items-center justify-center gap-2">
+                        <i class="fas fa-save"></i> Save Evaluation Record
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- STUDENT REPORT VIEW MODAL -->
+    <div id="report-modal" class="fixed inset-0 z-[70] hidden bg-black/90 print:bg-white flex items-center justify-center p-4 print:p-0">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden animate-scale-up print:shadow-none print:max-w-none print:rounded-none">
+            <div class="bg-primary p-6 text-white flex justify-between items-center no-print">
+                <div>
+                    <h2 class="text-xl font-bold">Academic Performance</h2>
+                    <p class="text-[10px] opacity-80 uppercase tracking-widest">Student Report Card</p>
+                </div>
+                <button onclick="closeReport()"><i class="fas fa-times text-2xl hover:text-red-200 transition"></i></button>
+            </div>
+            <div id="report-content" class="p-8 print:p-4"></div>
+        </div>
+    </div>
+
+    <!-- STUDENT PURE ID CARD MODAL -->
+    <div id="id-card-modal" class="fixed inset-0 z-[80] hidden bg-black/90 print:bg-white flex items-center justify-center p-4 print:p-0">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden animate-scale-up print:shadow-none print:max-w-none print:rounded-none">
+            <div class="bg-green-700 p-4 text-white flex justify-between items-center no-print">
+                <h2 class="text-sm font-bold uppercase tracking-wider">Student Identity Card</h2>
+                <button onclick="closeQRModal()"><i class="fas fa-times text-lg hover:text-red-200 transition"></i></button>
+            </div>
+            <div id="id-card-content" class="p-8 print:p-4 flex flex-col items-center"></div>
+        </div>
+    </div>
+
+    <canvas id="canvas-tool" class="hidden"></canvas>
+
+    <!-- LOGIC -->
+    <script>
+        const API_KEY = "AIzaSyBzZiLN-vQ_vvaZsG0Nrxst0MhhHijlwt4";
+        const currentUser = { role: null, name: '', id: '' };
+        
+        const coreSubjects = ['Business Math', 'Science', 'English', 'Filipino', 'A.P.', 'MAPEH'];
+        const MAX_WW = 5; // Max number of Written Works (Quizzes)
+        const MAX_PT = 5; // Max number of Performance Tasks
+
+        // Highest Possible Scores global tracker
+        let maxScores = {
+            'Business Math': { ww1: 10, ww2: 10, ww3: null, ww4: null, ww5: null, pt1: 50, pt2: 50, pt3: null, pt4: null, pt5: null, qa: 50 },
+            'Science': { ww1: 20, ww2: 20, ww3: 15, ww4: null, ww5: null, pt1: 100, pt2: null, pt3: null, pt4: null, pt5: null, qa: 60 }
+        };
+
+        let students = [
+            { 
+                lrn: '1001', name: 'Dela Cruz, Juan P.', section: '10-Rizal', adviser: 'Ms. Clara Teach', attendance: 95, status: 'Active', 
+                subjects: [
+                    {n:'Business Math', ww1:9, ww2:8, pt1:45, pt2:48, qa:45}, // Entering raw scores now!
+                    {n:'Science', ww1:18, ww2:19, ww3:14, pt1:95, qa:58}
+                ] 
+            },
+            { 
+                lrn: '1002', name: 'Santos, Maria C.', section: '10-Rizal', adviser: 'Ms. Clara Teach', attendance: 92, status: 'Active', 
+                subjects: [
+                    {n:'Business Math', ww1:8, ww2:7, pt1:40, pt2:42, qa:35}
+                ] 
+            },
+            { lrn: '1003', name: 'Reyes, Pedro A.', section: '10-Einstein', adviser: 'Mr. John Doe', attendance: 88, status: 'Active', subjects: [] },
+            { lrn: '1004', name: 'Mercado, Ana L.', section: '10-Einstein', adviser: 'Mr. John Doe', attendance: 70, status: 'Active', subjects: [] },
+        ];
+
+        // Central computation logic for individual subject based on raw scores & max scores
+        function recalcStudentSubject(s, subject) {
+            let sub = s.subjects.find(x => x.n === subject);
+            if(!sub) {
+                sub = {n: subject, g: null};
+                s.subjects.push(sub);
+            }
+            let mScores = maxScores[subject] || {};
+
+            let wwRaw = 0, wwMax = 0, wwHasScore = false;
+            for(let i=1; i<=MAX_WW; i++) {
+                if(sub['ww'+i] !== null && sub['ww'+i] !== undefined && sub['ww'+i] !== '') {
+                    wwRaw += parseFloat(sub['ww'+i]);
+                    wwHasScore = true;
+                }
+                if(mScores['ww'+i]) wwMax += parseFloat(mScores['ww'+i]);
+            }
+            
+            let wwPS = 0;
+            if (wwMax > 0) {
+                wwPS = (wwRaw / wwMax) * 100;
+            } else if (wwHasScore) {
+                // Fallback: If no max score, average inputs (legacy support)
+                let sum = 0, count = 0;
+                for(let i=1; i<=MAX_WW; i++) {
+                    if(sub['ww'+i] !== null && sub['ww'+i] !== undefined && sub['ww'+i] !== '') { sum += parseFloat(sub['ww'+i]); count++; }
+                }
+                wwPS = sum / count;
+            }
+
+            let ptRaw = 0, ptMax = 0, ptHasScore = false;
+            for(let i=1; i<=MAX_PT; i++) {
+                if(sub['pt'+i] !== null && sub['pt'+i] !== undefined && sub['pt'+i] !== '') {
+                    ptRaw += parseFloat(sub['pt'+i]);
+                    ptHasScore = true;
+                }
+                if(mScores['pt'+i]) ptMax += parseFloat(mScores['pt'+i]);
+            }
+
+            let ptPS = 0;
+            if (ptMax > 0) {
+                ptPS = (ptRaw / ptMax) * 100;
+            } else if (ptHasScore) {
+                let sum = 0, count = 0;
+                for(let i=1; i<=MAX_PT; i++) {
+                    if(sub['pt'+i] !== null && sub['pt'+i] !== undefined && sub['pt'+i] !== '') { sum += parseFloat(sub['pt'+i]); count++; }
+                }
+                ptPS = sum / count;
+            }
+
+            let qaRaw = parseFloat(sub['qa']);
+            let qaHasScore = !isNaN(qaRaw);
+            let qaMax = parseFloat(mScores['qa']) || 0;
+            
+            let qaPS = 0;
+            if (qaMax > 0 && qaHasScore) {
+                qaPS = (qaRaw / qaMax) * 100;
+            } else if (qaHasScore) {
+                qaPS = qaRaw; // fallback
+            }
+
+            if(wwHasScore || ptHasScore || qaHasScore) {
+                sub.g = parseFloat(((wwPS * 0.3) + (ptPS * 0.5) + (qaPS * 0.2)).toFixed(2));
+                sub.wwPS = wwPS.toFixed(1);
+                sub.ptPS = ptPS.toFixed(1);
+                sub.qaPS = qaPS.toFixed(1);
+            } else {
+                sub.g = null;
+                sub.wwPS = '-';
+                sub.ptPS = '-';
+                sub.qaPS = '-';
+            }
+        }
+
+        // Global GWA computation
+        function computeStudentGWA(s) {
+            let totalGWA = 0; let subCount = 0;
+            if(s.subjects) {
+                s.subjects.forEach(sub => {
+                    if (sub.g !== null && sub.g !== undefined) {
+                        totalGWA += sub.g;
+                        subCount++;
+                    }
+                });
+            }
+            s.gwa = subCount > 0 ? parseFloat((totalGWA / subCount).toFixed(2)) : 0;
+            s.risk = s.gwa > 0 && s.gwa < 75 ? 'High' : (s.gwa >= 75 ? 'Low' : 'Pending');
+        }
+
+        // Initialize All Grades
+        students.forEach(s => {
+            if(s.subjects) s.subjects.forEach(sub => recalcStudentSubject(s, sub.n));
+            computeStudentGWA(s);
+        });
+
+        let activityLogs = [{ id: 1, user: 'System', action: 'System Initialized', time: new Date().toLocaleString() }];
+        let teachers = [{ id: 'T-001', name: 'Ms. Clara Teach', user: 'clara123', pass: 'teach123', subject: 'Business Math' }];
+        const adminCreds = { user: 'admin', pass: 'admin123' };
+        
+        let activeFilter = 'total';
+        let currentMode = ''; 
+        let base64Image = '';
+        let currentSubjectView = null;
+        let currentRecordSection = 'all';
+        let currentRecordSearch = '';
+        
+        // Add Student Table State
+        let addStudentSection = 'all';
+        let addStudentSearch = '';
+
+        // Global Custom Notification Wrapper (Replaces native alerts)
+        function showMessage(msg, isError = false) {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-5 right-5 z-[100] px-6 py-3 rounded-xl shadow-2xl text-white font-bold text-sm transform transition-all duration-300 translate-y-[-150%] opacity-0 ${isError ? 'bg-red-600' : 'bg-primary'}`;
+            toast.innerText = msg;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => toast.classList.remove('translate-y-[-150%]', 'opacity-0'), 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-[-150%]', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function login(role) {
+            const u = document.getElementById('login-user').value.trim();
+            const p = document.getElementById('login-pass').value.trim();
+            const err = document.getElementById('login-error');
+            err.classList.add('hidden');
+
+            if (!u || !p) {
+                err.innerText = "Please enter both username and password.";
+                err.classList.remove('hidden');
+                return;
+            }
+
+            currentUser.role = role;
+            if(role === 'admin') {
+                if (u !== adminCreds.user || p !== adminCreds.pass) {
+                    err.innerText = "Invalid Admin Credentials! (Hint: admin / admin123)";
+                    err.classList.remove('hidden');
+                    return;
+                }
+                currentUser.name = 'Admin Principal';
+                currentUser.id = 'ADM-001';
+                currentUser.subject = null;
+                document.getElementById('nav-teachers').classList.remove('hidden');
+                document.getElementById('nav-logs').classList.remove('hidden');
+            } else if (role === 'teacher') {
+                const teacher = teachers.find(t => t.user === u && t.pass === p);
+                if (!teacher) {
+                    err.innerText = "Invalid Teacher Credentials! (Hint: clara123 / teach123)";
+                    err.classList.remove('hidden');
+                    return;
+                }
+                currentUser.name = teacher.name;
+                currentUser.id = teacher.id;
+                currentUser.subject = teacher.subject;
+            }
+            
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+            document.getElementById('role-tag').innerText = role.toUpperCase();
+            document.getElementById('user-display-name').innerText = currentUser.name;
+            document.getElementById('user-display-role').innerText = role;
+            document.getElementById('user-display-avatar').src = `https://ui-avatars.com/api/?name=${currentUser.name}&background=166534&color=fff&font-size=0.4`;
+            
+            // clear inputs for security
+            document.getElementById('login-user').value = '';
+            document.getElementById('login-pass').value = '';
+
+            logActivity(`User Logged In: ${currentUser.name} (${role})`);
+            navigate('dashboard');
+        }
+
+        function logout() { 
+            logActivity(`User Logged Out: ${currentUser.name}`);
+            location.reload(); 
+        }
+
+        function logActivity(action) {
+            activityLogs.unshift({
+                id: activityLogs.length + 1,
+                user: currentUser.name || 'System',
+                action: action,
+                time: new Date().toLocaleString()
+            });
+        }
+
+        function navigate(view) {
+            const area = document.getElementById('content-area');
+            const title = document.getElementById('page-title');
+            document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+            document.getElementById(`nav-${view}`)?.classList.add('active');
+            
+            area.innerHTML = '';
+            title.innerText = view.replace('-', ' ').toUpperCase();
+            
+            if(view === 'records') {
+                currentSubjectView = null; 
+                currentRecordSearch = ''; 
+            }
+            if(view === 'add-student') {
+                addStudentSearch = '';
+                addStudentSection = 'all';
+            }
+
+            switch(view) {
+                case 'dashboard': renderDashboard(area); break;
+                case 'add-student': renderAddStudent(area); break;
+                case 'records': renderRecords(area); break;
+                case 'manage-teachers': renderManageTeachers(area); break;
+                case 'logs': renderLogs(area); break;
+            }
+        }
+
+        // --- DASHBOARD ---
+        function renderDashboard(container) {
+            const evaluated = students.filter(s => s.gwa > 0).length;
+            const atRisk = students.filter(s => s.gwa > 0 && s.gwa < 75).length;
+            const avgAttendance = students.length > 0 ? Math.round(students.reduce((a,b) => a + b.attendance, 0) / students.length) : 0;
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8 animate-fade-in">
+                    <div onclick="setFilter('total')" id="card-total" class="stat-card bg-white p-6 rounded-2xl shadow-sm border-b-4 border-primary">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Students</p>
+                        <h3 class="text-3xl font-bold text-gray-800">${students.length}</h3>
+                    </div>
+                    <div onclick="setFilter('attendance')" id="card-attendance" class="stat-card bg-white p-6 rounded-2xl shadow-sm border-b-4 border-blue-500">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Avg Attendance</p>
+                        <h3 class="text-3xl font-bold text-gray-800">${avgAttendance}%</h3>
+                    </div>
+                    <div onclick="setFilter('risk')" id="card-risk" class="stat-card bg-white p-6 rounded-2xl shadow-sm border-b-4 border-red-500">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">At-Risk Student</p>
+                        <h3 class="text-3xl font-bold text-red-600">${atRisk}</h3>
+                    </div>
+                    <div onclick="setFilter('eval')" id="card-eval" class="stat-card bg-white p-6 rounded-2xl shadow-sm border-b-4 border-accent">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Evaluation Done</p>
+                        <h3 class="text-3xl font-bold text-gray-800">${evaluated}</h3>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-slide-up">
+                    <div class="p-6 border-b flex flex-col xl:flex-row justify-between items-center gap-4 bg-gray-50/50">
+                        <div class="flex flex-wrap gap-2 justify-center">
+                            <button onclick="setFilter('highest')" id="btn-highest" class="filter-btn px-4 py-1.5 rounded-full text-[10px] font-bold border hover:bg-primary hover:text-white transition whitespace-nowrap">HIGHEST HONOR</button>
+                            <button onclick="setFilter('high')" id="btn-high" class="filter-btn px-4 py-1.5 rounded-full text-[10px] font-bold border hover:bg-primary hover:text-white transition whitespace-nowrap">HIGH HONOR</button>
+                            <button onclick="setFilter('with')" id="btn-with" class="filter-btn px-4 py-1.5 rounded-full text-[10px] font-bold border hover:bg-primary hover:text-white transition whitespace-nowrap">WITH HONOR</button>
+                            <button onclick="setFilter('total')" id="btn-total" class="filter-btn px-4 py-1.5 rounded-full text-[10px] font-bold border bg-gray-200 whitespace-nowrap">CLEAR ALL</button>
+                        </div>
+                        <div class="relative w-full xl:w-64">
+                            <i class="fas fa-search absolute left-3 top-2.5 text-gray-300 text-xs"></i>
+                            <input type="text" onkeyup="searchTable(this.value)" placeholder="Search LRN or Name..." class="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:border-primary transition">
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-white text-gray-400 uppercase font-bold border-b">
+                                <tr>
+                                    <th class="px-6 py-4">LRN</th>
+                                    <th class="px-6 py-4">Full Name</th>
+                                    <th class="px-6 py-4">Section</th>
+                                    <th class="px-6 py-4">GWA</th>
+                                    <th class="px-6 py-4">Attendance</th>
+                                    <th class="px-6 py-4">Classification</th>
+                                    <th class="px-6 py-4">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dash-table-body" class="divide-y divide-gray-50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            refreshTable();
+        }
+
+        function setFilter(type) {
+            activeFilter = type;
+            refreshTable();
+            document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active'));
+            document.getElementById(`card-${type}`)?.classList.add('active');
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('bg-primary', 'text-white'));
+            document.getElementById(`btn-${type}`)?.classList.add('bg-primary', 'text-white');
+        }
+
+        function refreshTable(search = '') {
+            const tbody = document.getElementById('dash-table-body');
+            if(!tbody) return;
+
+            let filtered = students.filter(s => {
+                const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase()) || s.lrn.includes(search);
+                if(!matchesSearch) return false;
+
+                if(activeFilter === 'total') return true;
+                if(activeFilter === 'attendance') return s.attendance >= 90; 
+                if(activeFilter === 'risk') return s.gwa > 0 && s.gwa < 75;
+                if(activeFilter === 'eval') return s.gwa > 0;
+                if(activeFilter === 'highest') return s.gwa >= 98 && s.gwa <= 100;
+                if(activeFilter === 'high') return s.gwa >= 95 && s.gwa < 98;
+                if(activeFilter === 'with') return s.gwa >= 90 && s.gwa < 95;
+                return true;
+            });
+
+            tbody.innerHTML = filtered.map(s => {
+                let badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-gray-100 text-gray-500">Regular</span>';
+                if(s.gwa >= 98) badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-yellow-100 text-yellow-700 font-bold border border-yellow-200">Highest Honor</span>';
+                else if(s.gwa >= 95) badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-purple-100 text-purple-700 font-bold border border-purple-200">High Honor</span>';
+                else if(s.gwa >= 90) badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-blue-100 text-blue-700 font-bold border border-blue-200">With Honor</span>';
+                else if(s.gwa > 0 && s.gwa < 75) badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-red-100 text-red-600 font-bold">Failing</span>';
+                else if(s.gwa === 0) badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-gray-100 text-gray-400 font-bold">No Grades</span>';
+
+                return `
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="px-6 py-4 font-mono text-gray-400">${s.lrn}</td>
+                        <td class="px-6 py-4 font-bold text-gray-800">${s.name}</td>
+                        <td class="px-6 py-4 text-gray-500">${s.section}</td>
+                        <td class="px-6 py-4 font-bold text-primary">${s.gwa > 0 ? s.gwa : '-'}</td>
+                        <td class="px-6 py-4">${s.attendance > 0 ? s.attendance + '%' : '-'}</td>
+                        <td class="px-6 py-4">${badge}</td>
+                        <td class="px-6 py-4">
+                            <button onclick="showReportForLRN('${s.lrn}')" class="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-bold hover:bg-blue-100 transition shadow-sm border border-blue-100 flex items-center gap-1">
+                                <i class="fas fa-print"></i> Academic Report
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function searchTable(val) { refreshTable(val); }
+
+        function showReportForLRN(lrn) {
+            const s = students.find(x => x.lrn === lrn);
+            if (s) showReport(s);
+        }
+
+        // --- ADD STUDENT ---
+        function renderAddStudent(container) {
+            const sections = [...new Set(students.map(s => s.section))].sort();
+            const sectionOptions = sections.map(sec => `<option value="${sec}" ${addStudentSection === sec ? 'selected' : ''}>${sec}</option>`).join('');
+
+            container.innerHTML = `
+                <div class="animate-fade-in max-w-6xl mx-auto">
+                    <div class="mb-6 flex justify-between items-end">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-800 tracking-tight">Student Registration</h2>
+                            <p class="text-sm text-gray-500 mt-1">Register new students or manage the masterlist.</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Compact Form -->
+                    <div class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-gray-100 mb-8 relative">
+                        <div class="absolute top-6 right-6 md:top-8 md:right-8">
+                            <button type="button" onclick="openScanner('STUDENT_LIST')" class="flex items-center gap-2 px-4 py-2 bg-green-50 text-primary rounded-xl text-xs font-bold hover:bg-green-100 transition border border-green-200 shadow-sm" title="Upload an image of a class list to auto-fill students">
+                                <i class="fas fa-camera text-lg"></i> <span class="hidden sm:inline">AI Batch Scan</span>
+                            </button>
+                        </div>
+                        <form onsubmit="manualAdd(event)" class="space-y-5 pt-2">
+                            <div class="w-full sm:w-2/3 md:w-1/2">
+                                <label class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">LRN (8 Digits)</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><i class="fas fa-id-card text-gray-400"></i></div>
+                                    <input type="text" id="m-lrn" required maxlength="8" pattern="[0-9]{8}" 
+                                        class="w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl bg-gray-50 text-sm focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition shadow-sm" 
+                                        placeholder="e.g. 12345678" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+                                <div class="md:col-span-5"><label class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Last Name</label><input type="text" id="m-last" required class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 text-sm focus:bg-white focus:border-primary outline-none transition shadow-sm" placeholder="e.g. Dela Cruz"></div>
+                                <div class="md:col-span-5"><label class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">First Name</label><input type="text" id="m-first" required class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 text-sm focus:bg-white focus:border-primary outline-none transition shadow-sm" placeholder="e.g. Juan"></div>
+                                <div class="md:col-span-2"><label class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">M.I.</label><input type="text" id="m-mi" maxlength="2" class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 text-sm focus:bg-white focus:border-primary outline-none transition shadow-sm text-center" placeholder="P."></div>
+                            </div>
+                            <div class="flex flex-col sm:flex-row gap-5 items-end">
+                                <div class="flex-1 w-full">
+                                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Section Assignment</label>
+                                    <div class="relative">
+                                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><i class="fas fa-users text-gray-400"></i></div>
+                                        <input type="text" id="m-section" required class="w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl bg-gray-50 text-sm focus:bg-white focus:border-primary outline-none transition shadow-sm" placeholder="e.g. 10-Einstein">
+                                    </div>
+                                </div>
+                                <button type="submit" class="w-full sm:w-auto px-8 py-3 bg-gray-900 text-white rounded-xl font-bold tracking-wide transition shadow-md hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                                    <i class="fas fa-plus-circle"></i> Save Student
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Bottom Masterlist View -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-slide-up">
+                        <div class="p-6 border-b flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/50 shrink-0">
+                            <div>
+                                <h3 class="font-bold text-gray-800 text-lg">Student Masterlist</h3>
+                                <p class="text-xs text-gray-400">View and print student QR Identities without grades.</p>
+                            </div>
+                            <div class="flex flex-col sm:flex-row gap-2 items-center">
+                                <div class="relative w-full sm:w-48">
+                                    <i class="fas fa-search absolute left-3 top-2.5 text-gray-300 text-[10px]"></i>
+                                    <input type="text" value="${addStudentSearch}" onkeyup="searchAddStudentTable(this.value)" placeholder="Search Name/LRN..." class="w-full pl-8 pr-3 py-2 border border-gray-200 rounded-lg text-[10px] outline-none focus:border-primary transition">
+                                </div>
+                                <select onchange="changeAddStudentSection(this.value)" class="px-3 py-2 border border-gray-200 rounded-lg text-[10px] font-bold uppercase outline-none focus:border-primary cursor-pointer text-gray-600 bg-white">
+                                    <option value="all" ${addStudentSection === 'all' ? 'selected' : ''}>All Sections</option>
+                                    ${sectionOptions}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-white text-gray-400 uppercase font-bold border-b">
+                                    <tr>
+                                        <th class="px-6 py-4">LRN</th>
+                                        <th class="px-6 py-4">Full Name</th>
+                                        <th class="px-6 py-4">Section</th>
+                                        <th class="px-6 py-4">Adviser</th>
+                                        <th class="px-6 py-4">Identity Card</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="add-student-table-body" class="divide-y divide-gray-50"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            renderAddStudentTable();
+        }
+
+        function manualAdd(e) {
+            e.preventDefault();
+            const lrn = document.getElementById('m-lrn').value;
+            if (lrn.length !== 8) return showMessage("Error: LRN must be exactly 8 numbers.", true);
+            const l = document.getElementById('m-last').value;
+            const f = document.getElementById('m-first').value;
+            const m = document.getElementById('m-mi').value;
+            
+            students.push({
+                lrn: lrn, name: `${l}, ${f} ${m ? m+'.' : ''}`, section: document.getElementById('m-section').value,
+                adviser: 'Pending Assignment', // Default value for new manuals
+                gwa: 0, attendance: 0, status: 'Active', subjects: []
+            });
+            
+            logActivity(`Manually registered student: ${l}, ${f}`);
+            showMessage('Student Profile Created Successfully.');
+            navigate('add-student'); // reloads the view
+        }
+
+        // Add Student Masterlist Helpers
+        function searchAddStudentTable(val) {
+            addStudentSearch = val.toLowerCase();
+            renderAddStudentTable();
+        }
+
+        function changeAddStudentSection(val) {
+            addStudentSection = val;
+            renderAddStudentTable();
+        }
+
+        function renderAddStudentTable() {
+            const tbody = document.getElementById('add-student-table-body');
+            if(!tbody) return;
+
+            let filtered = students;
+            if (addStudentSection !== 'all') {
+                filtered = filtered.filter(s => s.section === addStudentSection);
+            }
+            if (addStudentSearch !== '') {
+                filtered = filtered.filter(s => 
+                    s.name.toLowerCase().includes(addStudentSearch) || 
+                    s.lrn.includes(addStudentSearch)
+                );
+            }
+
+            if(filtered.length === 0) {
+                 tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-gray-400 italic">No students found.</td></tr>`;
+                 return;
+            }
+
+            tbody.innerHTML = filtered.map(s => `
+                <tr class="hover:bg-gray-50 transition">
+                    <td class="px-6 py-4 font-mono text-gray-400">${s.lrn}</td>
+                    <td class="px-6 py-4 font-bold text-gray-800">${s.name}</td>
+                    <td class="px-6 py-4 text-gray-500">${s.section}</td>
+                    <td class="px-6 py-4 text-gray-500">${s.adviser || 'Pending Assignment'}</td>
+                    <td class="px-6 py-4">
+                        <button onclick="showQRModal('${s.lrn}')" class="px-3 py-1.5 bg-green-50 text-green-600 rounded-lg text-[10px] font-bold hover:bg-green-100 transition shadow-sm border border-green-100 flex items-center gap-1">
+                            <i class="fas fa-qrcode"></i> ID Card
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // PURE ID CARD MODAL 
+        function showQRModal(lrn) {
+            const s = students.find(x => x.lrn === lrn);
+            if(!s) return;
+            const modal = document.getElementById('id-card-modal');
+            const content = document.getElementById('id-card-content');
+            
+            content.innerHTML = `
+                <div class="border-2 border-gray-800 p-6 rounded-xl text-center bg-white shadow-sm w-full max-w-xs print:border-black print:p-4">
+                    <h2 class="text-xl font-bold text-black uppercase mb-1">CNHS Student ID</h2>
+                    <div class="w-full h-px bg-gray-300 mb-4 print:bg-black"></div>
+                    
+                    <div class="flex justify-center mb-4">
+                        <div id="pure-qr-container" class="p-2 border-4 border-primary rounded-lg bg-white print:border-black" title="Student QR Identity">
+                            <!-- QR Generated here -->
+                        </div>
+                    </div>
+                    
+                    <h3 class="text-2xl font-bold text-gray-900 print-text-black mb-1">${s.name}</h3>
+                    <p class="text-sm text-gray-600 font-mono print-text-black mb-1">LRN: ${s.lrn}</p>
+                    <p class="text-sm text-gray-600 print-text-black">Section: <span class="font-bold text-gray-800 print-text-black">${s.section}</span></p>
+                    <p class="text-xs text-gray-500 mt-4 print-text-black italic">Scan to view academic performance</p>
+                </div>
+
+                <div class="mt-6 flex justify-center gap-3 no-print w-full">
+                    <button onclick="window.print()" class="w-full px-5 py-3 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition shadow-sm flex justify-center items-center gap-2">
+                        <i class="fas fa-print"></i> Print ID Card
+                    </button>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+
+            document.getElementById("pure-qr-container").innerHTML = "";
+            new QRCode(document.getElementById("pure-qr-container"), {
+                text: s.lrn, 
+                width: 140,
+                height: 140,
+                colorDark : "#166534", 
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+
+        function closeQRModal() { document.getElementById('id-card-modal').classList.add('hidden'); }
+
+
+        // --- RECORDS / GRADING (Master & Subject Drill-down) ---
+        function renderRecords(container) {
+            if (currentSubjectView) {
+                renderDetailedSubjectView(container, currentSubjectView);
+            } else {
+                renderMasterRecordsView(container);
+            }
+        }
+
+        function renderMasterRecordsView(container) {
+            const sections = [...new Set(students.map(s => s.section))].sort();
+            const sectionOptions = sections.map(sec => `<option value="${sec}" ${currentRecordSection === sec ? 'selected' : ''}>${sec}</option>`).join('');
+            const visibleSubjects = currentUser.role === 'teacher' ? [currentUser.subject] : coreSubjects;
+
+            container.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-slide-up flex flex-col h-[calc(100vh-140px)]">
+                    <div class="p-6 border-b flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/50 shrink-0">
+                        <div>
+                            <h3 class="font-bold text-gray-800 text-lg">Master Academic Records</h3>
+                            <p class="text-xs text-gray-400">Click a subject column header to open its detailed class record spreadsheet.</p>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2 items-center">
+                             <div class="relative w-full sm:w-48">
+                                 <i class="fas fa-search absolute left-3 top-2.5 text-gray-300 text-[10px]"></i>
+                                 <input type="text" value="${currentRecordSearch}" onkeyup="searchRecordsTable(this.value)" placeholder="Search Name/LRN..." class="w-full pl-8 pr-3 py-2 border border-gray-200 rounded-lg text-[10px] outline-none focus:border-primary transition">
+                             </div>
+                             <select id="record-section-filter" onchange="changeRecordSection(this.value)" class="px-3 py-2 border border-gray-200 rounded-lg text-[10px] font-bold uppercase outline-none focus:border-primary cursor-pointer text-gray-600 bg-white">
+                                <option value="all" ${currentRecordSection === 'all' ? 'selected' : ''}>All Sections</option>
+                                ${sectionOptions}
+                             </select>
+                             ${currentUser.role === 'admin' ? `
+                             <button onclick="openGradesModal()" class="px-4 py-2 bg-primary text-white rounded-lg text-[10px] font-bold uppercase shadow-sm hover:bg-primaryDark transition">
+                                <i class="fas fa-edit mr-2"></i>Override Final Grades
+                             </button>
+                             ` : ''}
+                        </div>
+                    </div>
+                    <div class="overflow-auto flex-1 p-4 bg-white relative">
+                        <table class="w-full excel-table border-collapse min-w-[800px]">
+                            <thead>
+                                <tr>
+                                    <th class="w-48 text-left static-cell">Full Name</th>
+                                    <th class="static-cell">Section</th>
+                                    ${visibleSubjects.map(sub => `
+                                        <th class="cursor-pointer hover:bg-green-100 group transition text-primary static-cell" onclick="setSubjectView('${sub}')" title="Click to open Detailed Excel Sheet for ${sub}">
+                                            <div class="flex items-center justify-center gap-1">
+                                                <span class="group-hover:underline">${sub}</span>
+                                                <i class="fas fa-external-link-alt text-[8px] opacity-50 group-hover:opacity-100"></i>
+                                            </div>
+                                        </th>
+                                    `).join('')}
+                                    <th class="bg-blue-50 text-blue-800 border-b-2 border-blue-200 static-cell">GWA</th>
+                                    <th class="static-cell">Att %</th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-table-body">
+                                <!-- Populated by filterRecordsTable -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            filterRecordsTable();
+        }
+
+        function renderDetailedSubjectView(container, subject) {
+            const sections = [...new Set(students.map(s => s.section))].sort();
+            const sectionOptions = sections.map(sec => `<option value="${sec}" ${currentRecordSection === sec ? 'selected' : ''}>${sec}</option>`).join('');
+            
+            let mScores = maxScores[subject] || {};
+
+            let wwHeaders = '', ptHeaders = '';
+            let wwMaxInputs = '', ptMaxInputs = '';
+
+            for(let i=1; i<=MAX_WW; i++) {
+                wwHeaders += `<th class="bg-blue-50 text-[10px] static-cell font-medium">Q${i}</th>`;
+                wwMaxInputs += `<th class="bg-blue-100 p-0 border border-blue-200"><input type="number" class="excel-input text-blue-900 font-bold" value="${mScores['ww'+i]||''}" placeholder="Max" oninput="updateMaxScore('${subject}', 'ww${i}', this.value)"></th>`;
+            }
+
+            for(let i=1; i<=MAX_PT; i++) {
+                ptHeaders += `<th class="bg-green-50 text-[10px] static-cell font-medium">T${i}</th>`;
+                ptMaxInputs += `<th class="bg-green-100 p-0 border border-green-200"><input type="number" class="excel-input text-green-900 font-bold" value="${mScores['pt'+i]||''}" placeholder="Max" oninput="updateMaxScore('${subject}', 'pt${i}', this.value)"></th>`;
+            }
+
+            container.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-slide-in-right flex flex-col h-[calc(100vh-140px)]">
+                    <div class="p-4 border-b bg-primary flex justify-between items-center shrink-0 text-white">
+                        <div class="flex items-center gap-3">
+                            <button onclick="setSubjectView(null)" class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center hover:bg-white hover:text-primary transition"><i class="fas fa-arrow-left"></i></button>
+                            <div>
+                                <h3 class="font-bold text-lg leading-tight">${subject} E-Class Record</h3>
+                                <p class="text-[10px] text-green-200 uppercase tracking-widest">Type Raw Scores directly into the cells</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="relative hidden sm:block w-40">
+                                <i class="fas fa-search absolute left-3 top-2 text-gray-400 text-[10px]"></i>
+                                <input type="text" value="${currentRecordSearch}" onkeyup="searchRecordsTable(this.value)" placeholder="Search..." class="w-full pl-8 pr-2 py-1.5 border-0 rounded-lg text-[10px] outline-none focus:ring-2 focus:ring-primary/20 bg-white/90 text-gray-800">
+                            </div>
+                            <select id="record-section-filter" onchange="changeRecordSection(this.value)" class="px-3 py-1.5 border-0 rounded-lg text-[10px] font-bold uppercase outline-none cursor-pointer text-gray-800 bg-white/90">
+                                <option value="all" ${currentRecordSection === 'all' ? 'selected' : ''}>All Sections</option>
+                                ${sectionOptions}
+                            </select>
+                            <button onclick="openScanner('CLASS_RECORD')" class="px-3 py-1.5 bg-accent text-white rounded-lg text-[10px] font-bold uppercase shadow-sm hover:bg-yellow-600 transition">
+                                <i class="fas fa-camera mr-1"></i>Scan Written Record
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-auto flex-1 bg-white relative">
+                        <table class="w-full excel-table border-collapse min-w-[1200px]">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2" class="w-48 text-left bg-gray-100 static-cell">Learner's Name</th>
+                                    <th rowspan="2" class="bg-gray-100 static-cell w-24">Section</th>
+                                    <th colspan="${MAX_WW + 1}" class="bg-blue-50 text-blue-800 border-b border-blue-200 static-cell">Written Works (30%)</th>
+                                    <th colspan="${MAX_PT + 1}" class="bg-green-50 text-green-800 border-b border-green-200 static-cell">Performance Tasks (50%)</th>
+                                    <th colspan="2" class="bg-purple-50 text-purple-800 border-b border-purple-200 static-cell">Assessment (20%)</th>
+                                    <th rowspan="2" class="bg-gray-200 static-cell border-l-2 border-gray-300">Final Grade</th>
+                                </tr>
+                                <tr>
+                                    ${wwHeaders}
+                                    <th class="bg-blue-100 text-[10px] font-bold static-cell border-r-2 border-blue-200">PS %</th>
+                                    
+                                    ${ptHeaders}
+                                    <th class="bg-green-100 text-[10px] font-bold static-cell border-r-2 border-green-200">PS %</th>
+                                    
+                                    <th class="bg-purple-50 text-[10px] static-cell font-medium">Exam</th>
+                                    <th class="bg-purple-100 text-[10px] font-bold static-cell border-r-2 border-purple-200">PS %</th>
+                                </tr>
+                                <tr class="bg-yellow-50 shadow-sm z-20 sticky top-[60px]">
+                                    <th class="text-right px-4 py-2 text-[10px] font-bold text-gray-700 static-cell border-r border-gray-300 bg-yellow-100" colspan="2">HIGHEST POSSIBLE SCORE <i class="fas fa-arrow-right ml-2 text-primary"></i></th>
+                                    ${wwMaxInputs}
+                                    <th class="bg-blue-200 border-r-2 border-blue-300"></th>
+                                    
+                                    ${ptMaxInputs}
+                                    <th class="bg-green-200 border-r-2 border-green-300"></th>
+                                    
+                                    <th class="bg-purple-100 p-0 border border-purple-200"><input type="number" class="excel-input text-purple-900 font-bold" value="${mScores['qa']||''}" placeholder="Max" oninput="updateMaxScore('${subject}', 'qa', this.value)"></th>
+                                    <th class="bg-purple-200 border-r-2 border-purple-300"></th>
+                                    <th class="bg-gray-300 border-l-2 border-gray-400"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-table-body">
+                                <!-- Populated by filterRecordsTable -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            filterRecordsTable();
+        }
+
+        function setSubjectView(sub) {
+            currentSubjectView = sub;
+            renderRecords(document.getElementById('content-area'));
+        }
+
+        // Global Max Score Updater
+        function updateMaxScore(subject, field, val) {
+            if(!maxScores[subject]) maxScores[subject] = {};
+            maxScores[subject][field] = parseFloat(val) || null;
+            
+            // Recalculate ALL students for this subject
+            students.forEach(s => { recalcStudentSubject(s, subject); computeStudentGWA(s); });
+            filterRecordsTable(); // Re-render table to show updated percentages
+        }
+
+        function changeRecordSection(val) {
+            currentRecordSection = val;
+            filterRecordsTable();
+        }
+
+        function searchRecordsTable(val) {
+            currentRecordSearch = val.toLowerCase();
+            filterRecordsTable();
+        }
+
+        function filterRecordsTable() {
+            const tbody = document.getElementById('records-table-body');
+            
+            const visibleSubjects = currentUser.role === 'teacher' ? [currentUser.subject] : coreSubjects;
+
+            let filteredStudents = students;
+            if (currentRecordSection !== 'all') {
+                filteredStudents = filteredStudents.filter(s => s.section === currentRecordSection);
+            }
+            if (currentRecordSearch !== '') {
+                filteredStudents = filteredStudents.filter(s => 
+                    s.name.toLowerCase().includes(currentRecordSearch) || 
+                    s.lrn.includes(currentRecordSearch)
+                );
+            }
+
+            if (filteredStudents.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="30" class="py-8 text-center text-gray-400 italic">No students found.</td></tr>`;
+                return;
+            }
+
+            if (currentSubjectView) {
+                // Detailed Excel-Like Inline Editor
+                tbody.innerHTML = filteredStudents.map(s => {
+                    const subData = s.subjects.find(x => x.n === currentSubjectView) || {};
+                    const colorClass = (subData.g !== null && subData.g !== undefined && subData.g < 75) ? 'text-red-600' : 'text-gray-900';
+
+                    let wwInputs = '', ptInputs = '';
+                    for(let i=1; i<=MAX_WW; i++) {
+                        wwInputs += `<td class="bg-blue-50/10 hover:bg-blue-100 transition-colors"><input type="number" class="excel-input" value="${subData['ww'+i]||''}" placeholder="-" oninput="updateInlineScore(this, '${s.lrn}', 'ww${i}')"></td>`;
+                    }
+                    for(let i=1; i<=MAX_PT; i++) {
+                        ptInputs += `<td class="bg-green-50/10 hover:bg-green-100 transition-colors"><input type="number" class="excel-input" value="${subData['pt'+i]||''}" placeholder="-" oninput="updateInlineScore(this, '${s.lrn}', 'pt${i}')"></td>`;
+                    }
+
+                    return `
+                        <tr class="hover:bg-gray-50 transition border-b border-gray-200">
+                            <td class="student-name border-r border-gray-200">${s.name}</td>
+                            <td class="text-gray-500 border-r border-gray-200">${s.section}</td>
+                            
+                            <!-- WW Inputs -->
+                            ${wwInputs}
+                            <td class="font-bold text-blue-800 bg-blue-50/40 border-r-2 border-blue-200" id="ww-ps-${s.lrn}">${subData.wwPS || '-'}</td>
+                            
+                            <!-- PT Inputs -->
+                            ${ptInputs}
+                            <td class="font-bold text-green-800 bg-green-50/40 border-r-2 border-green-200" id="pt-ps-${s.lrn}">${subData.ptPS || '-'}</td>
+
+                            <!-- QA Inputs -->
+                            <td class="bg-purple-50/10 hover:bg-purple-100 transition-colors"><input type="number" class="excel-input" value="${subData.qa||''}" placeholder="-" oninput="updateInlineScore(this, '${s.lrn}', 'qa')"></td>
+                            <td class="font-bold text-purple-800 bg-purple-50/40 border-r-2 border-purple-200" id="qa-ps-${s.lrn}">${subData.qaPS || '-'}</td>
+                            
+                            <!-- Final Computed -->
+                            <td class="font-bold bg-gray-100 border-l-2 border-gray-300 ${colorClass} text-base" id="fin-${s.lrn}">${subData.g || '-'}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                // Master View Render
+                tbody.innerHTML = filteredStudents.map(s => {
+                    const subCols = visibleSubjects.map(subName => {
+                        const subData = s.subjects.find(x => x.n === subName);
+                        const grade = subData && subData.g ? subData.g : '-';
+                        const colorClass = (grade !== '-' && grade < 75) ? 'text-red-500 font-bold' : 'text-gray-700';
+                        return `<td class="${colorClass}">${grade}</td>`;
+                    }).join('');
+
+                    return `
+                    <tr class="hover:bg-blue-50/30 transition">
+                        <td class="student-name border-r border-gray-200">${s.name}</td>
+                        <td class="text-gray-500 border-r border-gray-200">${s.section}</td>
+                        ${subCols}
+                        <td class="font-bold text-primary bg-blue-50/30 border-l-2 border-blue-200">${s.gwa > 0 ? s.gwa : '-'}</td>
+                        <td class="text-gray-600">${s.attendance > 0 ? s.attendance + '%' : '-'}</td>
+                    </tr>
+                `}).join('');
+            }
+        }
+
+        // Inline Excel Calculation Logic
+        function updateInlineScore(input, lrn, field) {
+            const val = parseFloat(input.value);
+            const s = students.find(x => x.lrn === lrn);
+            let sub = s.subjects.find(x => x.n === currentSubjectView);
+            
+            if (!sub) {
+                sub = {n: currentSubjectView};
+                s.subjects.push(sub);
+            }
+            sub[field] = isNaN(val) ? null : val;
+
+            // Recalculate using central function
+            recalcStudentSubject(s, currentSubjectView);
+            computeStudentGWA(s); 
+
+            // Update DOM instantly without re-rendering entire table
+            document.getElementById(`ww-ps-${lrn}`).innerText = sub.wwPS || '-';
+            document.getElementById(`pt-ps-${lrn}`).innerText = sub.ptPS || '-';
+            document.getElementById(`qa-ps-${lrn}`).innerText = sub.qaPS || '-';
+            
+            const finCell = document.getElementById(`fin-${lrn}`);
+            finCell.innerText = sub.g !== null ? sub.g : '-';
+            finCell.className = `font-bold bg-gray-100 border-l-2 border-gray-300 text-base ${sub.g !== null && sub.g < 75 ? 'text-red-600' : 'text-gray-900'}`;
+        }
+
+        // --- MASTER GRADES MODAL (For Admins to override everything) ---
+        function openGradesModal() {
+            document.getElementById('grades-modal').classList.remove('hidden');
+            const secSelect = document.getElementById('grade-section-select');
+            secSelect.innerHTML = '<option value="" disabled selected>-- Choose Section --</option>';
+            const sections = [...new Set(students.map(s => s.section))].sort();
+            sections.forEach(sec => secSelect.add(new Option(sec, sec)));
+            
+            document.getElementById('grade-student-select').innerHTML = '<option value="" disabled selected>-- Choose Student --</option>';
+            document.getElementById('grade-student-select').disabled = true;
+
+            const dynArea = document.getElementById('grade-form-dynamic-area');
+            const visibleSubjects = currentUser.role === 'teacher' ? [currentUser.subject] : coreSubjects;
+            
+            dynArea.innerHTML = `
+                <h4 class="text-[10px] font-bold text-primary uppercase mb-3 tracking-wider border-b border-green-200 pb-2">Final Subject Grades</h4>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    ${visibleSubjects.map(sub => `
+                        <div><label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${sub}</label><input type="number" id="grade-fin-${sub}" min="60" max="100" class="w-full px-2 py-1.5 border rounded outline-none focus:border-primary text-sm bg-white" oninput="calcOverallGWA()"></div>
+                    `).join('')}
+                </div>
+                <div class="grid grid-cols-2 gap-4 border-t border-green-200 pt-4">
+                    <div><label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">Attendance %</label><input type="number" id="grade-att" min="0" max="100" class="w-full px-2 py-2 border rounded outline-none focus:border-primary text-sm bg-white font-bold" ${currentUser.role === 'teacher' ? 'disabled title="Only Advisers/Admins can edit attendance"' : ''}></div>
+                    <div class="p-2 bg-white border border-gray-200 rounded-lg flex flex-col justify-center items-center shadow-inner">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase">Overall GWA</span>
+                        <span class="text-xl font-bold text-primary" id="calc-display">--</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function closeGradesModal() { document.getElementById('grades-modal').classList.add('hidden'); }
+
+        function filterStudentsBySectionModal() {
+            const section = document.getElementById('grade-section-select').value;
+            const stuSelect = document.getElementById('grade-student-select');
+            stuSelect.innerHTML = '<option value="" disabled selected>-- Choose Student --</option>';
+            const filtered = students.filter(s => s.section === section).sort((a, b) => a.name.localeCompare(b.name));
+            if(filtered.length > 0) {
+                filtered.forEach(s => stuSelect.add(new Option(s.name, s.lrn)));
+                stuSelect.disabled = false;
+            } else {
+                stuSelect.disabled = true;
+            }
+        }
+
+        function populateMasterGradeForm() {
+            const lrn = document.getElementById('grade-student-select').value;
+            const s = students.find(x => x.lrn === lrn);
+            if(!s) return;
+
+            const visibleSubjects = currentUser.role === 'teacher' ? [currentUser.subject] : coreSubjects;
+
+            visibleSubjects.forEach(sub => {
+                const subData = s.subjects.find(x => x.n === sub);
+                document.getElementById(`grade-fin-${sub}`).value = subData && subData.g ? subData.g : '';
+            });
+            document.getElementById('grade-att').value = s.attendance || '';
+            calcOverallGWA();
+        }
+
+        function calcOverallGWA() {
+            let total = 0; let count = 0;
+            const visibleSubjects = currentUser.role === 'teacher' ? [currentUser.subject] : coreSubjects;
+
+            visibleSubjects.forEach(sub => {
+                const val = parseFloat(document.getElementById(`grade-fin-${sub}`).value);
+                if(!isNaN(val)) { total += val; count++; }
+            });
+            const display = document.getElementById('calc-display');
+            display.innerText = count > 0 ? (total / count).toFixed(2) : '--';
+        }
+
+        function saveMasterGrades(e) {
+            e.preventDefault();
+            const lrn = document.getElementById('grade-student-select').value;
+            if(!lrn) return showMessage("Select a student first.", true);
+            const s = students.find(x => x.lrn === lrn);
+            if(!s) return;
+
+            const visibleSubjects = currentUser.role === 'teacher' ? [currentUser.subject] : coreSubjects;
+            
+            visibleSubjects.forEach(sub => {
+                const g = parseFloat(document.getElementById(`grade-fin-${sub}`).value);
+                let subObj = s.subjects.find(x => x.n === sub);
+                if(!isNaN(g)) {
+                    if(subObj) { subObj.g = g; } 
+                    else { s.subjects.push({n: sub, g: g}); } 
+                }
+            });
+            
+            if (currentUser.role === 'admin') {
+                s.attendance = parseFloat(document.getElementById('grade-att').value) || s.attendance;
+            }
+            computeStudentGWA(s); 
+            logActivity(`Encoded master grades for ${s.name}`);
+
+            showMessage("Master Evaluation Saved Successfully!");
+            closeGradesModal();
+            renderRecords(document.getElementById('content-area')); 
+        }
+
+        // --- TEACHERS ---
+        function renderManageTeachers(container) {
+            const subjectOptions = coreSubjects.map(sub => `<option value="${sub}">${sub}</option>`).join('');
+            const teacherRows = teachers.map(t => `<tr class="hover:bg-gray-50 border-b border-gray-100"><td class="px-6 py-4 font-bold text-gray-800">${t.name}</td><td class="px-6 py-4 font-mono text-gray-500">${t.user}</td><td class="px-6 py-4 font-mono text-gray-500">${t.id}</td><td class="px-6 py-4 text-primary font-bold">${t.subject}</td></tr>`).join('');
+            container.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
+                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 col-span-1">
+                        <h3 class="font-bold text-lg mb-6 border-b pb-4">Create Account</h3>
+                        <form onsubmit="saveTeacher(event)" class="space-y-4">
+                            <div><label class="text-[10px] font-bold text-gray-400 uppercase">Employee ID</label><input type="text" id="t-id" required class="w-full px-4 py-2 border rounded-lg bg-gray-50 text-sm focus:border-primary outline-none"></div>
+                            <div><label class="text-[10px] font-bold text-gray-400 uppercase">Full Name</label><input type="text" id="t-name" required class="w-full px-4 py-2 border rounded-lg bg-gray-50 text-sm focus:border-primary outline-none"></div>
+                            <div><label class="text-[10px] font-bold text-gray-400 uppercase">Username</label><input type="text" id="t-user" required class="w-full px-4 py-2 border rounded-lg bg-gray-50 text-sm focus:border-primary outline-none"></div>
+                            <div><label class="text-[10px] font-bold text-gray-400 uppercase">Password</label><input type="password" id="t-pass" required class="w-full px-4 py-2 border rounded-lg bg-gray-50 text-sm focus:border-primary outline-none"></div>
+                            <div>
+                                <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Assigned Subject</label>
+                                <select id="t-subject" onchange="toggleManualSubject()" required class="w-full px-4 py-2 border rounded-lg bg-gray-50 text-sm focus:border-primary outline-none mb-2">
+                                    <option value="" disabled selected>Select Subject</option>
+                                    ${subjectOptions}
+                                    <option value="other">Other (Manual Entry)</option>
+                                </select>
+                                <input type="text" id="t-subject-manual" class="hidden w-full px-4 py-2 border rounded-lg bg-gray-50 text-sm focus:border-primary outline-none" placeholder="Type custom subject">
+                            </div>
+                            <button type="submit" class="w-full py-3 bg-gray-800 text-white rounded-lg font-bold mt-2">Register Faculty</button>
+                        </form>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden col-span-2">
+                        <div class="p-6 border-b bg-gray-50/50"><h3 class="font-bold text-gray-800">Faculty Directory</h3></div>
+                        <table class="w-full text-left text-xs"><thead class="border-b text-gray-400 font-bold uppercase"><tr><th class="px-6 py-4">Name</th><th class="px-6 py-4">Username</th><th class="px-6 py-4">ID</th><th class="px-6 py-4">Assigned Subject</th></tr></thead><tbody class="divide-y divide-gray-50">${teacherRows}</tbody></table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function toggleManualSubject() {
+            const sel = document.getElementById('t-subject');
+            const man = document.getElementById('t-subject-manual');
+            if (sel.value === 'other') {
+                man.classList.remove('hidden');
+                man.required = true;
+            } else {
+                man.classList.add('hidden');
+                man.required = false;
+            }
+        }
+
+        function saveTeacher(e) {
+            e.preventDefault();
+            let subject = document.getElementById('t-subject').value;
+            if (subject === 'other') {
+                subject = document.getElementById('t-subject-manual').value.trim();
+                if (!subject) return showMessage("Please enter a subject.", true);
+                if (!coreSubjects.includes(subject)) coreSubjects.push(subject);
+            }
+            
+            teachers.push({ 
+                id: document.getElementById('t-id').value, 
+                name: document.getElementById('t-name').value, 
+                user: document.getElementById('t-user').value, 
+                pass: document.getElementById('t-pass').value,
+                subject: subject 
+            });
+            
+            logActivity(`Registered Faculty: ${document.getElementById('t-name').value} (${subject})`);
+            showMessage('Teacher Account Registered Successfully.');
+            navigate('manage-teachers');
+        }
+
+        // --- ACTIVITY LOGS ---
+        function renderLogs(container) {
+            const logRows = activityLogs.map(log => `
+                <tr class="hover:bg-gray-50 border-b border-gray-100 transition">
+                    <td class="px-6 py-4 font-mono text-gray-400 text-xs">${log.time}</td>
+                    <td class="px-6 py-4 font-bold text-gray-800">${log.user}</td>
+                    <td class="px-6 py-4 text-gray-600">${log.action}</td>
+                </tr>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in">
+                    <div class="p-6 border-b flex justify-between items-center bg-gray-50/50">
+                        <h3 class="font-bold text-gray-800 text-lg">System Activity Logs</h3>
+                        <p class="text-xs text-gray-400">Track user actions and system events.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-white text-gray-400 uppercase font-bold border-b text-xs">
+                                <tr>
+                                    <th class="px-6 py-4">Timestamp</th>
+                                    <th class="px-6 py-4">User</th>
+                                    <th class="px-6 py-4">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-50">
+                                ${logRows}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- AI SCANNER ---
+        function openScanner(mode) {
+            currentMode = mode;
+            document.getElementById('camera-modal').classList.remove('hidden');
+            document.getElementById('camera-title').innerText = mode === 'STUDENT_LIST' ? 'AI Student Registration' : 'AI Grade Extraction';
+            document.getElementById('doc-upload').value = '';
+            document.getElementById('doc-preview').classList.add('hidden');
+            document.getElementById('doc-placeholder').classList.remove('hidden');
+            document.getElementById('process-btn').disabled = true;
+            document.getElementById('processing-status').classList.add('hidden');
+            
+            let hint = mode === 'STUDENT_LIST' ? 'Upload Class List Image' : 'Upload Overall Class Record';
+            if(mode === 'CLASS_RECORD' && currentSubjectView) hint = `Upload ${currentSubjectView} Details Record`;
+            document.getElementById('camera-hint').innerText = hint;
+        }
+
+        function closeCameraModal() { document.getElementById('camera-modal').classList.add('hidden'); }
+
+        function handleDocPreview(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const cvs = document.getElementById('canvas-tool');
+                        const ctx = cvs.getContext('2d');
+                        const SCALE = 1024;
+                        let w = img.width, h = img.height;
+                        if(w > h) { if(w > SCALE) { h *= SCALE/w; w = SCALE; } }
+                        else { if(h > SCALE) { w *= SCALE/h; h = SCALE; } }
+                        cvs.width = w; cvs.height = h;
+                        ctx.drawImage(img, 0, 0, w, h);
+                        base64Image = cvs.toDataURL('image/jpeg', 0.8);
+                        document.getElementById('doc-preview').src = base64Image;
+                        document.getElementById('doc-preview').classList.remove('hidden');
+                        document.getElementById('doc-placeholder').classList.add('hidden');
+                        document.getElementById('process-btn').disabled = false;
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        async function processAI() {
+            document.getElementById('process-btn').disabled = true;
+            document.getElementById('processing-status').classList.remove('hidden');
+            
+            let prompt = "";
+            const subjectScope = currentUser.role === 'teacher' ? `for ${currentUser.subject} only` : `for all subjects (${coreSubjects.join(', ')})`;
+
+            if(currentMode === 'STUDENT_LIST') {
+                prompt = "Extract student names from this list. Format as JSON array of objects: {name: 'Last, First M.', lrn: 'unique_random_8_digits', section: 'Detected'}";
+            } else if (currentMode === 'CLASS_RECORD' && currentSubjectView) {
+                prompt = `Extract student names and their ${currentSubjectView} breakdown scores: Quiz 1-5 (ww1, ww2, ww3, ww4, ww5), Task 1-5 (pt1, pt2, pt3, pt4, pt5), Exam (qa). Format as JSON array: {name: 'Student Name', ww1: number, ww2: number, pt1: number, qa: number}`;
+            } else {
+                prompt = `Extract student names, their individual subject grades ${subjectScope}, and ATTENDANCE from this class record image. Format as JSON array: {name: 'Student Name', subjects: [{n:'Math', g:90}, ...], attendance: number}`;
+            }
+
+            try {
+                const res = await callGemini(prompt, base64Image);
+                const data = JSON.parse(res.replace(/```json|```/g, '').trim());
+                
+                if(currentMode === 'STUDENT_LIST') {
+                    data.forEach(x => students.push({...x, gwa: 0, attendance: 0, subjects: []}));
+                    logActivity(`AI registered ${data.length} new students via list scan.`);
+                    showMessage(`AI detected and added ${data.length} student profiles.`);
+                    navigate('add-student');
+                } else if (currentMode === 'CLASS_RECORD' && currentSubjectView) {
+                    let count = 0;
+                    data.forEach(item => {
+                        const s = students.find(x => x.name.toLowerCase().includes(item.name.toLowerCase().split(',')[0]));
+                        if(s) { 
+                            let subObj = s.subjects.find(x => x.n === currentSubjectView);
+                            if(!subObj) { subObj = {n: currentSubjectView}; s.subjects.push(subObj); }
+                            
+                            for(let i=1; i<=MAX_WW; i++) if(item['ww'+i]) subObj['ww'+i] = item['ww'+i];
+                            for(let i=1; i<=MAX_PT; i++) if(item['pt'+i]) subObj['pt'+i] = item['pt'+i];
+                            if(item.qa) subObj.qa = item.qa;
+
+                            recalcStudentSubject(s, currentSubjectView);
+                            computeStudentGWA(s);
+                            count++; 
+                        }
+                    });
+                    logActivity(`AI extracted ${currentSubjectView} detailed raw grades for ${count} students.`);
+                    showMessage(`AI updated detailed raw records for ${count} students in ${currentSubjectView}.`);
+                    renderRecords(document.getElementById('content-area'));
+                } else {
+                    let count = 0;
+                    data.forEach(item => {
+                        const s = students.find(x => x.name.toLowerCase().includes(item.name.toLowerCase().split(',')[0]));
+                        if(s) { 
+                            if(item.subjects) {
+                                item.subjects.forEach(newSub => {
+                                    let subObj = s.subjects.find(x => x.n === newSub.n);
+                                    if(subObj) subObj.g = newSub.g;
+                                    else s.subjects.push({n: newSub.n, g: newSub.g}); 
+                                });
+                            }
+                            s.attendance = item.attendance || s.attendance; 
+                            computeStudentGWA(s);
+                            count++; 
+                        }
+                    });
+                    logActivity(`AI extracted master grades for ${count} students.`);
+                    showMessage(`AI extracted master records for ${count} students.`);
+                    renderRecords(document.getElementById('content-area'));
+                }
+                closeCameraModal();
+            } catch(e) {
+                showMessage("AI failed to read document. Please ensure high image quality.", true);
+                document.getElementById('process-btn').disabled = false;
+                document.getElementById('processing-status').classList.add('hidden');
+            }
+        }
+
+        // --- STUDENT QR VIEWER ---
+        let html5QrCode;
+
+        function startCameraScanner() {
+            document.getElementById('qr-entry-zone').classList.add('hidden');
+            document.getElementById('qr-reader').classList.remove('hidden');
+            document.getElementById('stop-scan-btn').classList.remove('hidden');
+
+            html5QrCode = new Html5Qrcode("qr-reader");
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                (decodedText) => {
+                    stopCameraScanner();
+                    handleScannedLRN(decodedText);
+                },
+                (errorMessage) => {
+                    // Ignore background scan errors
+                }
+            ).catch((err) => {
+                showMessage("Camera access denied or not available.", true);
+                stopCameraScanner();
+            });
+        }
+
+        function stopCameraScanner() {
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                }).catch(err => console.log(err));
+            }
+            document.getElementById('qr-reader').classList.add('hidden');
+            document.getElementById('qr-entry-zone').classList.remove('hidden');
+            document.getElementById('stop-scan-btn').classList.add('hidden');
+        }
+
+        function triggerQrFile() { 
+            stopCameraScanner(); // Stop camera if it's running
+            document.getElementById('qr-input').click(); 
+        }
+
+        function handleQrScan(input) {
+            if(input.files && input.files[0]) {
+                const file = input.files[0];
+                document.getElementById('qr-loading').classList.remove('hidden');
+                
+                const fileQrCode = new Html5Qrcode("qr-reader");
+                fileQrCode.scanFile(file, true)
+                    .then(decodedText => {
+                        document.getElementById('qr-loading').classList.add('hidden');
+                        handleScannedLRN(decodedText);
+                    })
+                    .catch(err => {
+                        document.getElementById('qr-loading').classList.add('hidden');
+                        showMessage("Could not detect a QR Code in the image.", true);
+                    });
+                
+                input.value = '';
+            }
+        }
+
+        function handleScannedLRN(lrn) {
+            const s = students.find(x => x.lrn === lrn);
+            if (s) {
+                showMessage(`Accessing records for: ${s.name}`);
+                showReport(s);
+            } else {
+                showMessage(`No records found for LRN: ${lrn}`, true);
+            }
+        }
+
+        function showReport(s) {
+            const modal = document.getElementById('report-modal');
+            const content = document.getElementById('report-content');
+            
+            const subs = s.subjects && s.subjects.length > 0 ? s.subjects : coreSubjects.map(sub => ({n: sub, g: null}));
+
+            content.innerHTML = `
+                <!-- Print Header (Hidden on screen, visible on print) -->
+                <div class="hidden print:block text-center mb-6 border-b-2 border-black pb-2">
+                    <h2 class="text-xl font-bold text-black uppercase">City National High School</h2>
+                    <p class="text-xs text-black">Student Academic Performance Report</p>
+                </div>
+                
+                <div class="flex justify-between items-start border-b-2 border-gray-100 print-border pb-4 mb-6">
+                    <div>
+                        <h3 class="text-2xl font-bold text-gray-900 print-text-black">${s.name}</h3>
+                        <p class="text-sm text-gray-500 font-mono print-text-black">LRN: ${s.lrn} | Section: ${s.section}</p>
+                    </div>
+                    <div class="text-right flex flex-col items-end gap-2">
+                        <div id="qr-container" class="p-2 bg-white border border-gray-200 rounded-lg shadow-sm print:shadow-none print-border flex justify-center items-center bg-white" title="Student QR Identity">
+                            <!-- QR Generated here -->
+                        </div>
+                        <div class="text-right mt-1">
+                            <p class="text-[10px] text-gray-400 font-bold uppercase print-text-black">General Average</p>
+                            <p class="text-4xl font-bold text-primary print-text-black">${s.gwa || '--'}</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 gap-3">
+                    ${subs.map(sub => `
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg print:bg-transparent print:border-b print:border-gray-200">
+                            <span class="text-sm font-medium text-gray-700 print-text-black">${sub.n}</span>
+                            <span class="font-bold print-text-black ${sub.g && sub.g < 75 ? 'text-red-500' : 'text-gray-900'}">${sub.g || 'Pending'}</span>
+                        </div>
+                    `).join('')}
+                </div>
+                
+                <div class="mt-8 flex justify-between items-center text-[10px] text-gray-400 font-bold uppercase tracking-wider print-text-black">
+                    <span>Attendance: ${s.attendance > 0 ? s.attendance + '%' : 'Pending'}</span>
+                    <span>System Generated Record</span>
+                </div>
+
+                <!-- Action Buttons (Hidden on print) -->
+                <div class="mt-8 flex justify-end gap-3 no-print">
+                    <button onclick="window.print()" class="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition shadow-sm flex items-center gap-2">
+                        <i class="fas fa-print"></i> Print Report / Save as PDF
+                    </button>
+                    <button onclick="closeReport()" class="px-5 py-2.5 bg-gray-200 text-gray-800 rounded-lg text-xs font-bold hover:bg-gray-300 transition shadow-sm">
+                        Close
+                    </button>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+
+            // Generate QR Code dynamically
+            document.getElementById("qr-container").innerHTML = "";
+            new QRCode(document.getElementById("qr-container"), {
+                text: s.lrn, // Data stored inside the QR code (The Student's LRN)
+                width: 70,
+                height: 70,
+                colorDark : "#166534", // Using Primary Green for QR
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+
+        function closeReport() { document.getElementById('report-modal').classList.add('hidden'); }
+
+        // --- GEMINI API ---
+        async function callGemini(prompt, b64) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`;
+            const parts = [{ text: prompt }];
+            if (b64) parts.push({ inlineData: { mimeType: "image/jpeg", data: b64.split(',')[1] } });
+            
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: parts }] }) });
+            const result = await response.json();
+            return result.candidates[0].content.parts[0].text;
+        }
+
+        // --- CHATBOT ---
+        function toggleChat() { document.getElementById('chat-window').classList.toggle('hidden'); }
+        async function sendChat() {
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if(!msg) return;
+            const area = document.getElementById('chat-messages');
+            area.innerHTML += `<div class="chat-bubble chat-user">${msg}</div>`;
+            input.value = '';
+            area.scrollTop = area.scrollHeight;
+
+            const res = await callGemini(`Context: ${JSON.stringify(students)}. User: ${msg}`, null);
+            area.innerHTML += `<div class="chat-bubble chat-ai">${marked.parse(res)}</div>`;
+            area.scrollTop = area.scrollHeight;
+        }
+
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('mobile-hidden'); }
+    </script>
+</body>
+</html>
